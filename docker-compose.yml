@@ -1,0 +1,35 @@
+# Сервер салона: SlotBook + PostgreSQL. Фото мастеров и секретный ключ - в томе /data.
+#   cp .env.example .env    # PUBLIC_URL (HTTPS), пароль админки, токен бота, chat_id администраторов
+#   docker compose up -d --build
+# Админка: http://localhost:8060/admin. Telegram открывает Mini App только по HTTPS:
+# поставьте перед приложением Caddy или nginx с сертификатом (или туннель для проверки).
+# Важно: один токен бота - один запущенный экземпляр (getUpdates не делится между процессами).
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://slotbook:${POSTGRES_PASSWORD:-slotbook}@db:5432/slotbook
+      DATA_DIR: /data
+    ports: ["8060:8060"]
+    volumes: [appdata:/data]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: slotbook
+      POSTGRES_USER: slotbook
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-slotbook}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U slotbook -d slotbook"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pg:
+  appdata:
